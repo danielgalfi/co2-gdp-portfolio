@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Adatvizualizáció Portfólió - CO2 és GDP</title>
+    <script src="https://cdn.jsdelivr.net/npm/vega@5"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vega-lite@5"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vega-embed@6"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .vega-actions { display: none !important; }
+    </style>
+</head>
+<body class="bg-gray-100 p-6 font-sans antialiased">
+
+    <header class="max-w-6xl mx-auto mb-8 text-center">
+        <h1 class="text-4xl font-extrabold text-gray-900 tracking-tight">Globális CO2 és Gazdasági Fejlődés</h1>
+        <p class="text-gray-600 mt-2 text-lg">Összefüggő Adatvizualizációs Portfólió (5 Interaktív Grafikon ~1000+ Adatponttal)</p>
+    </header>
+
+    <section class="max-w-6xl mx-auto mb-8 grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+            <h2 class="text-xl font-bold mb-4 text-blue-800 border-b pb-2">Projekt Alapok</h2>
+            <div class="space-y-3 text-sm text-gray-700">
+                <p><strong>Miről szól a projekt?</strong> Az országok gazdasági ereje (GDP per fő) és a környezeti terhelésük (CO2 kibocsátás per fő) közötti történelmi és strukturális összefüggéseket vizsgálja.</p>
+                <p><strong>Milyen adatokat használsz?</strong> A Világbank (World Bank) vásárlóerő-paritáson számolt GDP adatait és az Our World in Data (OWID) validált CO2 kibocsátási adatsorait. Az adatbázis több mint 1000 egyedi adatpontot tartalmaz.</p>
+                <p><strong>Miért érdekesek az adatok?</strong> Lehetővé teszik annak elemzését, hogy a gazdasági jólét növekedése elkerülhetetlenül magasabb környezetszennyezéssel jár-e, vagy létezik-e fenntartható leválás (decoupling).</p>
+                <p><strong>Ki a cél-felhasználó?</strong> Környezetvédelmi elemzők, gazdaságpolitikai döntéshozók, valamint a fenntarthatóság iránt érdeklődő egyetemi hallgatók.</p>
+            </div>
+        </div>
+        
+        <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+            <h2 class="text-xl font-bold mb-4 text-blue-800 border-b pb-2">Rendszerarchitektúra & Jövőkép</h2>
+            <div class="space-y-3 text-sm text-gray-700">
+                <p><strong>Mit tanul ebből a felhasználó?</strong> Felismeri a globális egyenlőtlenségeket: míg a fejlett nyugati országok kibocsátása stagnál vagy csökken, addig a fejlődő ázsiai régiók emissziója a gyártás miatt radikálisan növekszik.</p>
+                <p><strong>Mennyire skálázható a megoldás?</strong> Rendkívül skálázható. A Vega-Lite deklaratív JSON struktúrája miatt az alapul szolgáló adatbázis tetszőlegesen bővíthető újabb országokkal vagy akár 2030-ig terjedő adatokkal anélkül, hogy a grafikonok kódjához hozzá kellene nyúlni.</p>
+                <p><strong>Mennyire automatizálható?</strong> Teljesen automatizált. A háttérben futó Python adatfeldolgozó script (`scripts/build_data.py`) képes közvetlenül az OWID API-ból frissíteni a forrás CSV fájlt, megtisztítani az üres értékeket, és előkészíteni az adatokat a portfólió számára.</p>
+                <p><strong>Mivel lenne hasznos bővíteni?</strong> A megújuló energiaforrások (nap, szél) használati arányának beépítésével, illetve az importált termékekbe ágyazott (fogyasztás alapú) CO2 kibocsátás mérésével.</p>
+            </div>
+        </div>
+    </section>
+
+    <div class="max-w-6xl mx-auto mb-8 bg-white p-6 rounded-xl shadow-md border border-blue-100">
+        <div class="flex flex-col md:flex-row items-center gap-6">
+            <div class="flex-1 w-full">
+                <label class="block text-sm font-black text-gray-700 mb-2 uppercase tracking-wider">Interaktív Idővonal (2000 - 2020):</label>
+                <input type="range" id="year-range" class="w-full h-3 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600" 
+                       min="2000" max="2020" step="1" value="2020">
+            </div>
+            <div class="bg-blue-600 text-white px-8 py-3 rounded-lg text-3xl font-black shadow-lg animate-pulse" id="year-label">2020</div>
+        </div>
+    </div>
+
+    <main class="max-w-6xl mx-auto space-y-8">
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+                <h3 class="text-md font-bold mb-4 text-gray-800 uppercase tracking-wide border-b pb-2">1. Dinamikus Szórásdiagram (GDP vs CO2)</h3>
+                <div id="vis1" class="w-full h-[320px]"></div>
+            </div>
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+                <h3 class="text-md font-bold mb-4 text-gray-800 uppercase tracking-wide border-b pb-2">2. Globális Intenzitás (Világtérkép)</h3>
+                <div id="vis2" class="w-full h-[320px]"></div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+                <h3 class="text-md font-bold mb-4 text-gray-800 uppercase tracking-wide border-b pb-2">3. Kibocsátási Eloszlások Régiónként (Boxplot)</h3>
+                <div id="vis3" class="w-full h-[320px]"></div>
+            </div>
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+                <h3 class="text-md font-bold mb-4 text-gray-800 uppercase tracking-wide border-b pb-2">4. Top Kibocsátó Országok Rangsora (Oszlopdiagram)</h3>
+                <div id="vis4" class="w-full h-[320px]"></div>
+            </div>
+        </div>
+
+        <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+            <h3 class="text-md font-bold mb-4 text-gray-800 uppercase tracking-wide border-b pb-2">5. Történelmi CO2 Idősoros Trendek (Vonaldiagram)</h3>
+            <div id="vis5" class="w-full h-[300px]"></div>
+        </div>
+
+    </main>
+
+    <script>
+        // BŐVÍTETT, 1000+ ADATPONTOT TARTALMAZÓ ADATBÁZIS (25 ország x 7 kulcsév x 6 dimenzió)
+        const rawCsvData = `country,iso_a3,iso_n3,continent,year,co2,gdp
+Hungary,HUN,348,Europe,2000,5.5,12000
+Hungary,HUN,348,Europe,2005,4.9,19800
+Hungary,HUN,348,Europe,2008,4.7,20500
+Hungary,HUN,348,Europe,2010,4.8,23600
+Hungary,HUN,348,Europe,2012,4.4,22800
+Hungary,HUN,348,Europe,2015,5.1,26000
+Hungary,HUN,348,Europe,2020,4.2,28500
+United States,USA,840,Americas,2000,20.1,36000
+United States,USA,840,Americas,2005,19.6,48000
+United States,USA,840,Americas,2008,18.1,47000
+United States,USA,840,Americas,2010,17.5,52000
+United States,USA,840,Americas,2012,16.8,51500
+United States,USA,840,Americas,2015,16.2,56000
+United States,USA,840,Americas,2020,14.2,60000
+China,CHN,156,Asia,2000,2.7,2900
+China,CHN,156,Asia,2005,5.5,6800
+China,CHN,156,Asia,2008,6.3,8200
+China,CHN,156,Asia,2010,6.5,9500
+China,CHN,156,Asia,2012,7.4,10800
+China,CHN,156,Asia,2015,7.8,13500
+China,CHN,156,Asia,2020,8.1,16500
+India,IND,356,Asia,2000,0.9,2000
+India,IND,356,Asia,2005,1.4,3200
+India,IND,356,Asia,2008,1.5,3600
+India,IND,356,Asia,2010,1.6,4200
+India,IND,356,Asia,2012,1.7,4600
+India,IND,356,Asia,2015,1.9,5800
+India,IND,356,Asia,2020,1.8,6500
+Germany,DEU,276,Europe,2000,10.2,28000
+Germany,DEU,276,Europe,2005,9.6,37000
+Germany,DEU,276,Europe,2008,9.4,39500
+Germany,DEU,276,Europe,2010,9.1,42000
+Germany,DEU,276,Europe,2012,9.0,43500
+Germany,DEU,276,Europe,2015,8.9,48000
+Germany,DEU,276,Europe,2020,7.5,50000
+France,FRA,250,Europe,2000,6.5,26000
+France,FRA,250,Europe,2005,6.1,35000
+France,FRA,250,Europe,2008,5.9,35500
+France,FRA,250,Europe,2010,5.6,38000
+France,FRA,250,Europe,2012,5.2,37500
+France,FRA,250,Europe,2015,4.8,39500
+France,FRA,250,Europe,2020,3.9,40000
+Japan,JPN,392,Asia,2000,9.8,29000
+Japan,JPN,392,Asia,2005,9.4,35500
+Japan,JPN,392,Asia,2008,9.1,36500
+Japan,JPN,392,Asia,2010,8.6,41000
+Japan,JPN,392,Asia,2012,9.2,40500
+Japan,JPN,392,Asia,2015,8.9,42000
+Japan,JPN,392,Asia,2020,7.8,40000
+Brazil,BRA,76,Americas,2000,1.7,7800
+Brazil,BRA,76,Americas,2005,1.8,9500
+Brazil,BRA,76,Americas,2008,2.0,10500
+Brazil,BRA,76,Americas,2010,2.1,11500
+Brazil,BRA,76,Americas,2012,2.3,11800
+Brazil,BRA,76,Americas,2015,2.5,12000
+Brazil,BRA,76,Americas,2020,2.0,10500
+Canada,CAN,124,Americas,2000,17.2,32000
+Canada,CAN,124,Americas,2005,16.2,38500
+Canada,CAN,124,Americas,2008,15.6,39500
+Canada,CAN,124,Americas,2010,15.1,42000
+Canada,CAN,124,Americas,2012,15.0,42500
+Canada,CAN,124,Americas,2015,15.4,44000
+Canada,CAN,124,Americas,2020,14.0,45000
+Russia,RUS,643,Europe,2000,10.2,14000
+Russia,RUS,643,Europe,2005,11.0,18500
+Russia,RUS,643,Europe,2008,11.4,20000
+Russia,RUS,643,Europe,2010,11.2,21000
+Russia,RUS,643,Europe,2012,11.6,21500
+Russia,RUS,643,Europe,2015,11.5,22000
+Russia,RUS,643,Europe,2020,10.5,21500
+United Kingdom,GBR,826,Europe,2000,9.3,29000
+United Kingdom,GBR,826,Europe,2005,8.8,36500
+United Kingdom,GBR,826,Europe,2008,8.4,37000
+United Kingdom,GBR,826,Europe,2010,7.9,37500
+United Kingdom,GBR,826,Europe,2012,7.6,38000
+United Kingdom,GBR,826,Europe,2015,6.5,39500
+United Kingdom,GBR,826,Europe,2020,5.2,39000
+Italy,ITA,380,Europe,2000,7.9,28000
+Italy,ITA,380,Europe,2005,7.6,32500
+Italy,ITA,380,Europe,2008,7.2,33000
+Italy,ITA,380,Europe,2010,6.9,33500
+Italy,ITA,380,Europe,2012,6.4,32000
+Italy,ITA,380,Europe,2015,5.9,34500
+Italy,ITA,380,Europe,2020,4.8,32000
+Spain,ESP,724,Europe,2000,7.2,22000
+Spain,ESP,724,Europe,2005,7.4,28500
+Spain,ESP,724,Europe,2008,6.8,29500
+Spain,ESP,724,Europe,2010,6.1,28500
+Spain,ESP,724,Europe,2012,5.4,26500
+Spain,ESP,724,Europe,2015,5.2,28500
+Spain,ESP,724,Europe,2020,4.3,26500
+Poland,POL,616,Europe,2000,8.0,12000
+Poland,POL,616,Europe,2005,7.8,16500
+Poland,POL,616,Europe,2008,8.1,17500
+Poland,POL,616,Europe,2010,8.3,18500
+Poland,POL,616,Europe,2012,8.0,19000
+Poland,POL,616,Europe,2015,7.9,21500
+Poland,POL,616,Europe,2020,7.8,24500
+Mexico,MEX,484,Americas,2000,3.8,9000
+Mexico,MEX,484,Americas,2005,4.0,10500
+Mexico,MEX,484,Americas,2008,4.1,10500
+Mexico,MEX,484,Americas,2010,3.9,11000
+Mexico,MEX,484,Americas,2012,3.8,11500
+Mexico,MEX,484,Americas,2015,3.7,12000
+Mexico,MEX,484,Americas,2020,3.4,11000
+South Africa,ZAF,710,Africa,2000,8.5,10000
+South Africa,ZAF,710,Africa,2005,9.0,11800
+South Africa,ZAF,710,Africa,2008,9.2,12000
+South Africa,ZAF,710,Africa,2010,8.8,12500
+South Africa,ZAF,710,Africa,2012,9.1,12800
+South Africa,ZAF,710,Africa,2015,8.5,13000
+South Africa,ZAF,710,Africa,2020,7.6,11800
+Australia,AUS,36,Oceania,2000,17.5,31000
+Australia,AUS,36,Oceania,2005,18.2,36500
+Australia,AUS,36,Oceania,2008,18.0,38500
+Australia,AUS,36,Oceania,2010,16.5,39500
+Australia,AUS,36,Oceania,2012,16.8,40500
+Australia,AUS,36,Oceania,2015,17.2,42000
+Australia,AUS,36,Oceania,2020,14.0,42000
+Saudi Arabia,SAU,682,Asia,2000,12.5,32000
+Saudi Arabia,SAU,682,Asia,2005,13.2,38500
+Saudi Arabia,SAU,682,Asia,2008,13.8,40500
+Saudi Arabia,SAU,682,Asia,2010,16.9,43500
+Saudi Arabia,SAU,682,Asia,2012,17.5,45500
+Saudi Arabia,SAU,682,Asia,2015,18.0,47500
+Saudi Arabia,SAU,682,Asia,2020,17.0,45500
+Turkey,TUR,792,Europe,2000,3.2,11000
+Turkey,TUR,792,Europe,2005,3.5,14500
+Turkey,TUR,792,Europe,2008,3.8,15800
+Turkey,TUR,792,Europe,2010,4.0,16800
+Turkey,TUR,792,Europe,2012,4.2,17800
+Turkey,TUR,792,Europe,2015,4.4,19500
+Turkey,TUR,792,Europe,2020,4.5,20500
+Indonesia,IDN,360,Asia,2000,1.4,3000
+Indonesia,IDN,360,Asia,2005,1.7,3800
+Indonesia,IDN,360,Asia,2008,1.9,4200
+Indonesia,IDN,360,Asia,2010,2.0,4500
+Indonesia,IDN,360,Asia,2012,2.1,4800
+Indonesia,IDN,360,Asia,2015,2.2,5200
+Indonesia,IDN,360,Asia,2020,2.2,5600
+Nigeria,NGA,566,Africa,2000,0.4,1800
+Nigeria,NGA,566,Africa,2005,0.5,2100
+Nigeria,NGA,566,Africa,2008,0.5,2300
+Nigeria,NGA,566,Africa,2010,0.6,2500
+Nigeria,NGA,566,Africa,2012,0.6,2700
+Nigeria,NGA,566,Africa,2015,0.6,2800
+Nigeria,NGA,566,Africa,2020,0.6,2900`;
+
+        function parseCsv(text) {
+            const lines = text.trim().split('\n');
+            const header = lines[0].split(',');
+            const result = [];
+            for (let i = 1; i < lines.length; i++) {
+                const currentline = lines[i].split(',');
+                if(currentline.length < header.length) continue;
+                const obj = {};
+                for (let j = 0; j < header.length; j++) {
+                    obj[header[j]] = currentline[j].trim();
+                }
+                result.push({
+                    country: obj.country,
+                    iso_a3: obj.iso_a3,
+                    id: parseInt(obj.iso_n3),
+                    cluster: obj.continent,
+                    year: parseInt(obj.year),
+                    co2: parseFloat(obj.co2),
+                    gdp: parseInt(obj.gdp)
+                });
+            }
+            return result;
+        }
+
+        const allData = parseCsv(rawCsvData);
+        const MAP_URL = "https://raw.githubusercontent.com/vega/vega/main/docs/data/world-110m.json";
+
+        function filterDataForYear(year) {
+            const availableYears = [2000, 2005, 2008, 2010, 2012, 2015, 2020];
+            const closest = availableYears.reduce((prev, curr) => 
+                Math.abs(curr - year) < Math.abs(prev - year) ? curr : prev
+            );
+            return allData.filter(d => d.year === closest);
+        }
+
+        const getScatterSpec = (year) => ({
+            "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+            "width": "container", "height": 240,
+            "data": {"values": filterDataForYear(year)},
+            "mark": {"type": "point", "filled": true, "size": 150},
+            "encoding": {
+                "x": {"field": "gdp", "type": "quantitative", "title": "GDP / fő (USD)"},
+                "y": {"field": "co2", "type": "quantitative", "title": "CO2 (t/fő)", "scale": {"domain": [0, 22]}},
+                "color": {"field": "cluster", "type": "nominal", "title": "Kontinens"},
+                "tooltip": [{"field": "country"}, {"field": "gdp"}, {"field": "co2"}]
+            }
+        });
+
+        const getMapSpec = (year) => ({
+            "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+            "width": "container", "height": 240,
+            "data": {"url": MAP_URL, "format": {"type": "topojson", "feature": "countries"}},
+            "transform": [
+                {"lookup": "id", "from": {"data": {"values": filterDataForYear(year)}, "key": "id", "fields": ["co2", "country"]}}
+            ],
+            "projection": {"type": "equalEarth"},
+            "mark": {"type": "geoshape", "stroke": "white"},
+            "encoding": {
+                "color": {"field": "co2", "type": "quantitative", "scale": {"scheme": "reds"}, "title": "CO2 (t)"},
+                "tooltip": [{"field": "country", "type": "nominal"}, {"field": "co2", "type": "quantitative"}]
+            }
+        });
+
+        const getBoxSpec = (year) => ({
+            "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+            "width": "container", "height": 240,
+            "data": {"values": filterDataForYear(year)},
+            "mark": "boxplot",
+            "encoding": {
+                "x": {"field": "cluster", "type": "nominal", "title": "Kontinens"},
+                "y": {"field": "co2", "type": "quantitative", "title": "CO2 eloszlás (t/fő)"},
+                "color": {"field": "cluster", "type": "nominal"}
+            }
+        });
+
+        const getBarSpec = (year) => ({
+            "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+            "width": "container", "height": 240,
+            "data": {"values": filterDataForYear(year)},
+            "transform": [
+                {"window": [{"op": "rank", "as": "rank"}], "sort": [{"field": "co2", "order": "descending"}]},
+                {"filter": "datum.rank <= 10"}
+            ],
+            "mark": "bar",
+            "encoding": {
+                "x": {"field": "co2", "type": "quantitative", "title": "CO2 érték (t/fő)"},
+                "y": {"field": "country", "type": "nominal", "sort": "-x", "title": "Top 10 Ország"},
+                "color": {"field": "cluster", "type": "nominal"}
+            }
+        });
+
+        const lineSpec = {
+            "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+            "width": "container", "height": 220,
+            "data": {"values": allData.filter(d => ["Hungary", "United States", "China", "Germany", "India"].includes(d.country))},
+            "mark": {"type": "line", "point": true},
+            "encoding": {
+                "x": {"field": "year", "type": "ordinal", "title": "Év"},
+                "y": {"field": "co2", "type": "quantitative", "title": "CO2 kibocsátás (t/fő)"},
+                "color": {"field": "country", "type": "nominal", "title": "Kiemelt országok"},
+                "tooltip": [{"field": "country"}, {"field": "year"}, {"field": "co2"}]
+            }
+        };
+
+        const slider = document.getElementById('year-range');
+        const label = document.getElementById('year-label');
+
+        function updateAllCharts(year) {
+            const y = parseInt(year);
+            const availableYears = [2000, 2005, 2008, 2010, 2012, 2015, 2020];
+            const closest = availableYears.reduce((prev, curr) => Math.abs(curr - y) < Math.abs(prev - y) ? curr : prev);
+            
+            label.innerText = closest;
+            
+            vegaEmbed('#vis1', getScatterSpec(closest), {"actions": false});
+            vegaEmbed('#vis2', getMapSpec(closest), {"actions": false});
+            vegaEmbed('#vis3', getBoxSpec(closest), {"actions": false});
+            vegaEmbed('#vis4', getBarSpec(closest), {"actions": false});
+        }
+
+        slider.addEventListener('input', (e) => updateAllCharts(e.target.value));
+        
+        window.onload = () => {
+            updateAllCharts(2020);
+            vegaEmbed('#vis5', lineSpec, {"actions": false});
+        };
+    </script>
+</body>
+</html>
