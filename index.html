@@ -348,10 +348,13 @@ Nigeria,NGA,566,Africa,2020,0.6,2900`;
             
             label.innerText = closest;
             
-            vegaEmbed('#vis1', getScatterSpec(closest), {"actions": false});
-            vegaEmbed('#vis2', getMapSpec(closest), {"actions": false});
-            vegaEmbed('#vis3', getBoxSpec(closest), {"actions": false});
-            vegaEmbed('#vis4', getBarSpec(closest), {"actions": false});
+            // A grafikonok frissítése hibakezeléssel
+            const embedOpt = {"actions": false};
+            
+            vegaEmbed('#vis1', getScatterSpec(closest), embedOpt).catch(console.error);
+            vegaEmbed('#vis2', getMapSpec(closest), embedOpt).catch(console.error);
+            vegaEmbed('#vis3', getBoxSpec(closest), embedOpt).catch(console.error);
+            vegaEmbed('#vis4', getBarSpec(closest), embedOpt).catch(console.error);
         }
 
         slider.addEventListener('input', (e) => updateAllCharts(e.target.value));
